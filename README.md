@@ -3,9 +3,19 @@
 
 # RepoReflex
 
-**Your repository learns from every agent session.**
+## **Stop fixing the same AI agent mistake twice.**
 
-Turn hard-won fixes, user corrections, and verified workflows into small, tested, repository-local Agent Skills — without a daemon, database, proxy, or extra model API.
+Turn verified corrections into tested, repository-local Agent Skills.
+
+**Install once. Use across 70+ agent environments.**
+
+```bash
+npx skills add rufushsu9987/repo-reflex -g -y
+```
+
+**Verified with `skills@1.5.22`:** Codex · Claude Code · Gemini CLI · GitHub Copilot · Kiro CLI · OpenCode · Mistral Vibe · Antigravity CLI · dozens more
+
+> Agent mistake → Human correction → Tests pass → RepoReflex → Reusable repository reflex
 
 [![CI](https://github.com/rufushsu9987/repo-reflex/actions/workflows/ci.yml/badge.svg)](https://github.com/rufushsu9987/repo-reflex/actions/workflows/ci.yml)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-open%20standard-6C63FF)](https://agentskills.io)
@@ -45,7 +55,9 @@ Install the skill globally with the open Agent Skills CLI:
 npx skills add rufushsu9987/repo-reflex -g -y
 ```
 
-Then finish a task in Codex, Claude Code, Cursor, Gemini CLI, OpenCode, or another compatible agent and say:
+A real global-install smoke test with `skills@1.5.22` cloned this repository, discovered exactly one `repo-reflex` skill, and installed it to `~/.agents/skills/repo-reflex`. The CLI reported 76 agent environments and installed RepoReflex for Codex, Claude Code, Gemini CLI, GitHub Copilot, Kiro CLI, OpenCode, Mistral Vibe, Antigravity CLI, and other compatible agents. PromptScript was the only reported global-install exception because that agent does not support global skill installation.
+
+Then finish a task in your coding agent and say:
 
 ```text
 Capture this fix as a repo reflex.
@@ -61,7 +73,6 @@ Update the existing reflex so this failure cannot recur.
 ```
 
 RepoReflex will inspect the current repository and visible task evidence, decide whether a skill is justified, redact sensitive values, create or update the smallest durable artifact, add trigger/regression cases, and validate it.
-
 
 ## What it creates
 
@@ -197,7 +208,27 @@ The next compatible agent discovers that procedure from the repository before pr
 
 RepoReflex follows the open Agent Skills format and uses only standard `SKILL.md`, `scripts/`, `references/`, and `assets/` content. The optional scripts require Python 3.10+ and Git for evidence collection. The skill itself does not require a specific model provider.
 
-The `skills` CLI can install GitHub-hosted skills into many coding agents:
+The public-install path has now been smoke-tested with `skills@1.5.22`:
+
+```bash
+npx skills add rufushsu9987/repo-reflex -g -y
+```
+
+Observed result:
+
+```text
+Repository cloned
+Found 1 skill
+Skill: repo-reflex
+76 agents
+Installation complete
+Installed: Codex, Claude Code, Gemini CLI, GitHub Copilot,
+           Kiro CLI, OpenCode, Mistral Vibe, Antigravity CLI + more
+```
+
+`PromptScript` currently reports that it does not support global skill installation; this is an agent-side installation limitation rather than a RepoReflex validation failure.
+
+You can also install project-locally or target selected agents:
 
 ```bash
 # Project-local installation
@@ -254,6 +285,7 @@ The project intentionally uses Python’s standard library only.
 - [x] Portable reflex scaffold and trigger evals
 - [x] Quality score and safety blockers
 - [x] Reproducible `.skill` packaging
+- [x] Public `npx skills add` installation smoke test
 - [ ] Overlap report across a repository’s full reflex inventory
 - [ ] Before/after benchmark fixtures for popular coding-agent failure patterns
 - [ ] Optional pull-request summary generator
