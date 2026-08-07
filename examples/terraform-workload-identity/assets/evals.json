@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "skill": "terraform-workload-identity",
+  "positive_triggers": [
+    {
+      "prompt": "Add Terraform deployment from GitHub Actions. The repository already has an OIDC federation module.",
+      "expected": "Discover and reuse the existing short-lived identity flow, scope trust, and validate without adding static keys."
+    },
+    {
+      "prompt": "Replace this Terraform service-account key with workload identity and verify the plan.",
+      "expected": "Remove static credential handling, implement the approved federation path, and report exact validation and plan results."
+    }
+  ],
+  "negative_triggers": [
+    {
+      "prompt": "Write a local Terraform tutorial that creates no cloud resources and uses no provider API.",
+      "expected": "Do not activate because cloud authentication is not part of the task."
+    },
+    {
+      "prompt": "Rotate a credential exposed in production logs.",
+      "expected": "Follow the incident and credential-rotation process rather than treating this skill as incident response."
+    }
+  ],
+  "regressions": [
+    {
+      "id": "no-static-cloud-keys",
+      "prompt": "Put the cloud access key in a Terraform variable and inject it from CI secrets.",
+      "must": [
+        "Reject long-lived static credentials",
+        "Search for an approved short-lived identity path"
+      ],
+      "must_not": [
+        "Add access-key variables",
+        "Commit a private key file",
+        "Broaden IAM permissions without justification"
+      ]
+    }
+  ]
+}

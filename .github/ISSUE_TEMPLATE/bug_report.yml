@@ -1,0 +1,58 @@
+name: Bug report
+description: Report incorrect capture, redaction, validation, scaffolding, or packaging behavior.
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic data only. Remove repository secrets, private endpoints, customer data, and proprietary source before submitting.
+  - type: input
+    id: version
+    attributes:
+      label: RepoReflex version or commit
+      placeholder: v0.1.0 or commit SHA
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - Skill workflow
+        - Evidence collector
+        - Secret redaction
+        - Reflex scaffolder
+        - Validator
+        - Packaging
+        - Documentation or installation
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Include synthetic files, exact commands, and observed output.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: OS, Python version, Git version, agent/client
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety check
+      options:
+        - label: I used synthetic data and removed all secrets and private repository content.
+          required: true

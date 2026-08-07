@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">RepoReflex</title>
+  <desc id="desc">Your repository learns from every agent session. Verified fix to reusable skill to regression guard.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1020"/>
+      <stop offset="0.52" stop-color="#111936"/>
+      <stop offset="1" stop-color="#17112E"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7C5CFC"/>
+      <stop offset="0.52" stop-color="#4CC9F0"/>
+      <stop offset="1" stop-color="#66E3A4"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="16" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="18" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="500" rx="28" fill="url(#bg)"/>
+  <circle cx="1030" cy="80" r="155" fill="#7957FF" opacity="0.11" filter="url(#glow)"/>
+  <circle cx="106" cy="450" r="190" fill="#31D3A0" opacity="0.08" filter="url(#glow)"/>
+  <path d="M0 415 C250 330 380 490 650 390 C860 310 1000 390 1200 300 L1200 500 L0 500 Z" fill="#FFFFFF" opacity="0.025"/>
+
+  <g transform="translate(82 70)">
+    <g filter="url(#shadow)">
+      <rect x="0" y="0" width="86" height="86" rx="24" fill="#161E3A" stroke="#7C5CFC" stroke-width="2"/>
+      <path d="M24 23 H49 C63 23 70 30 70 42 C70 51 65 57 57 60 L71 74 H57 L45 62 H37 V74 H24 Z M37 35 V50 H48 C55 50 58 47 58 42.5 C58 37.5 55 35 48 35 Z" fill="url(#accent)"/>
+      <circle cx="68" cy="21" r="7" fill="#66E3A4"/>
+    </g>
+
+    <text x="112" y="43" fill="#F7F8FC" font-family="Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="44" font-weight="760" letter-spacing="-1.2">RepoReflex</text>
+    <text x="112" y="78" fill="#AAB4D4" font-family="Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="500">Your repository learns from every agent session.</text>
+  </g>
+
+  <g transform="translate(86 213)" font-family="Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif">
+    <g filter="url(#shadow)">
+      <rect x="0" y="0" width="238" height="118" rx="18" fill="#121B35" stroke="#303B62"/>
+      <circle cx="28" cy="28" r="7" fill="#FF6B7A"/><circle cx="50" cy="28" r="7" fill="#F2C94C"/><circle cx="72" cy="28" r="7" fill="#66E3A4"/>
+      <text x="24" y="67" fill="#7FD5FF" font-size="15" font-weight="700">VERIFIED FIX</text>
+      <text x="24" y="93" fill="#E7EAF5" font-size="15">diff · tests · correction</text>
+    </g>
+
+    <g transform="translate(273 0)" filter="url(#shadow)">
+      <rect x="0" y="0" width="238" height="118" rx="18" fill="#121B35" stroke="#504184"/>
+      <text x="24" y="42" fill="#B8A4FF" font-size="15" font-weight="700">DISTILL</text>
+      <text x="24" y="69" fill="#E7EAF5" font-size="15">create · improve · skip</text>
+      <text x="24" y="93" fill="#AAB4D4" font-size="13">redact sensitive evidence</text>
+    </g>
+
+    <g transform="translate(546 0)" filter="url(#shadow)">
+      <rect x="0" y="0" width="238" height="118" rx="18" fill="#121B35" stroke="#2D6B68"/>
+      <text x="24" y="42" fill="#66E3A4" font-size="15" font-weight="700">PORTABLE SKILL</text>
+      <text x="24" y="69" fill="#E7EAF5" font-size="15">SKILL.md · references</text>
+      <text x="24" y="93" fill="#AAB4D4" font-size="13">positive + negative triggers</text>
+    </g>
+
+    <g transform="translate(819 0)" filter="url(#shadow)">
+      <rect x="0" y="0" width="238" height="118" rx="18" fill="#121B35" stroke="#2E5A77"/>
+      <text x="24" y="42" fill="#7FD5FF" font-size="15" font-weight="700">REGRESSION GUARD</text>
+      <text x="24" y="69" fill="#E7EAF5" font-size="15">validate ≥ 80 / 100</text>
+      <text x="24" y="93" fill="#AAB4D4" font-size="13">reviewable and versioned</text>
+    </g>
+
+    <path d="M242 59 H265" stroke="url(#accent)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M515 59 H538" stroke="url(#accent)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M788 59 H811" stroke="url(#accent)" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <g transform="translate(86 384)" font-family="Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif">
+    <rect x="0" y="0" width="1028" height="54" rx="15" fill="#0C1328" stroke="#273252"/>
+    <text x="22" y="34" fill="#7FD5FF" font-size="16" font-weight="700">$</text>
+    <text x="45" y="34" fill="#E7EAF5" font-size="16">npx skills add rufushsu9987/repo-reflex -g -y</text>
+    <rect x="844" y="12" width="162" height="30" rx="15" fill="#1D3E37"/>
+    <text x="925" y="32" text-anchor="middle" fill="#80F0B9" font-size="13" font-weight="700">NO EXTERNAL API</text>
+  </g>
+</svg>

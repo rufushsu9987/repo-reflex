@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If RepoReflex supports your work, cite the software repository or release."
+title: "RepoReflex"
+type: software
+authors:
+  - family-names: "Hsu"
+    given-names: "Rufus"
+version: "0.1.0"
+date-released: "2026-08-07"
+license: MIT
+repository-code: "https://github.com/rufushsu9987/repo-reflex"
+abstract: "RepoReflex turns verified coding-agent fixes and corrections into tested, repository-local Agent Skills without an extra model API or memory service."
+keywords:
+  - agent-skills
+  - coding-agents
+  - context-engineering
+  - self-improving-ai

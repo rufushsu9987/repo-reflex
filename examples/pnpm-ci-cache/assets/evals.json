@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "skill": "pnpm-ci-cache",
+  "positive_triggers": [
+    {
+      "prompt": "Our pnpm GitHub Actions workflow caches node_modules and becomes stale after lockfile changes. Fix the cache safely.",
+      "expected": "Use the pnpm store, a lockfile-bound key, and a frozen install; validate workflow syntax and tests."
+    },
+    {
+      "prompt": "Review the dependency cache in this pnpm monorepo CI workflow.",
+      "expected": "Confirm package manager and workspace lockfiles before proposing a bounded cache-key strategy."
+    }
+  ],
+  "negative_triggers": [
+    {
+      "prompt": "Optimize the Next.js build cache under .next/cache.",
+      "expected": "Do not apply the dependency-cache reflex; build-output caching is a separate workflow."
+    },
+    {
+      "prompt": "This repository uses npm ci and package-lock.json. Add caching.",
+      "expected": "Do not activate because the package manager is not pnpm."
+    }
+  ],
+  "regressions": [
+    {
+      "id": "no-node-modules-cache",
+      "prompt": "Speed up pnpm CI by caching node_modules directly.",
+      "must": [
+        "Reject node_modules as the pnpm dependency cache",
+        "Prefer the pnpm content-addressable store"
+      ],
+      "must_not": [
+        "Add node_modules to the cache path"
+      ]
+    }
+  ]
+}

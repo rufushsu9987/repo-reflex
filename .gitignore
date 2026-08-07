@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+.repo-reflex/
+.pytest_cache/
+.mypy_cache/
+.DS_Store
+*.tmp
+*.log
+
+dist/*
+!dist/.gitkeep

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "skill": "{{NAME}}",
+  "positive_triggers": [
+    {
+      "prompt": "{{POSITIVE_PROMPT}}",
+      "expected": "{{EXPECTED_ACTIVATION_BEHAVIOR}}"
+    }
+  ],
+  "negative_triggers": [
+    {
+      "prompt": "{{NEGATIVE_PROMPT}}",
+      "expected": "{{EXPECTED_NON_ACTIVATION_BEHAVIOR}}"
+    }
+  ],
+  "regressions": []
+}

@@ -1,0 +1,58 @@
+name: Reflex example or rule request
+description: Propose a reproducible workflow, failure pattern, validator rule, or example.
+title: "reflex: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: recurring-failure
+    attributes:
+      label: Recurring failure or decision
+      description: What does the coding agent repeatedly get wrong, and why is it not a one-off?
+    validations:
+      required: true
+  - type: textarea
+    id: positive-trigger
+    attributes:
+      label: Positive trigger
+      description: A concrete request where this reflex should activate.
+    validations:
+      required: true
+  - type: textarea
+    id: negative-trigger
+    attributes:
+      label: Similar negative trigger
+      description: A similar request where activation would be wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Observable evidence
+      description: Link a public reproduction or describe a synthetic fixture, failed behavior, correction, and successful verification.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification path
+      description: What exact command or observable condition proves the procedure works?
+    validations:
+      required: true
+  - type: dropdown
+    id: smaller-artifact
+    attributes:
+      label: Could a smaller artifact solve it?
+      options:
+        - No, this needs a multi-step Agent Skill
+        - Possibly a test or policy rule
+        - Possibly AGENTS.md or project documentation
+        - Unsure
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety check
+      options:
+        - label: This proposal contains no real credentials, private repository content, or customer data.
+          required: true
