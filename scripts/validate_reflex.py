@@ -29,7 +29,9 @@ def _sections(body: str) -> set[str]:
 
 
 def _has_section(body: str, name: str) -> bool:
-    return any(name in heading for heading in _sections(body))
+    aliases = {"verification": ("verification", "validate before")}
+    candidates = aliases.get(name, (name,))
+    return any(any(candidate in heading for candidate in candidates) for heading in _sections(body))
 
 
 def _load_evals(root: Path, name: str, blockers: list[Finding]) -> dict[str, Any] | None:
