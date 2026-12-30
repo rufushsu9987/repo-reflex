@@ -79,9 +79,17 @@ _SECRET_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     (
         "private-key",
         re.compile(
-            r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----.*?"
-            r"-----END (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----",
+            r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----.*?"
+            r"-----END (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----",
             re.IGNORECASE | re.DOTALL,
+        ),
+        "[REDACTED PRIVATE KEY]",
+    ),
+    (
+        "private-key",
+        re.compile(
+            r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----[\s\S]*",
+            re.IGNORECASE,
         ),
         "[REDACTED PRIVATE KEY]",
     ),
@@ -106,6 +114,14 @@ _SECRET_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "[REDACTED AWS ACCESS KEY]",
     ),
     (
+        "aws-secret-key",
+        re.compile(
+            r"(?i)\b(?P<prefix>(?:aws[_-]?)?(?:secret[_-]?access[_-]?key|secret[_-]?key)\b[\"']?\s*[:=]\s*[\"']?)"
+            r"(?P<value>[A-Za-z0-9/+=_-]{40})(?![A-Za-z0-9/+=_-])"
+        ),
+        r"\g<prefix>[REDACTED AWS SECRET ACCESS KEY]",
+    ),
+    (
         "google-api-key",
         re.compile(r"\bAIza[0-9A-Za-z_-]{30,50}\b"),
         "[REDACTED GOOGLE API KEY]",
@@ -121,14 +137,50 @@ _SECRET_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "Bearer [REDACTED]",
     ),
     (
+        "basic-auth",
+        re.compile(r"(?i)\b(?P<prefix>(?:Proxy-)?Authorization\s*:\s*Basic\s+)[A-Za-z0-9+/=_-]{4,}"),
+        r"\g<prefix>[REDACTED]",
+    ),
+    (
+        "cookie-header",
+        re.compile(
+            r"(?im)^(?P<prefix>[ \t]*(?:[+\-][ \t]*)?(?:Set-Cookie|Cookie)[ \t]*:[ \t]*)(?P<value>[^\r\n]+)$"
+        ),
+        r"\g<prefix>[REDACTED COOKIE]",
+    ),
+    (
         "authenticated-url",
         re.compile(r"(?i)\b(https?|postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://[^\s/@:]+:[^\s/@]+@"),
         r"\1://[REDACTED]@",
     ),
+    (
+        "query-token",
+        re.compile(
+            r"(?i)(?P<prefix>[?&](?:access_token|refresh_token|id_token|token|api[_-]?key|apikey|password|passwd|secret|signature|sig|auth)=)"
+            r"(?P<value>[^&\s\"'<>#]+)"
+        ),
+        r"\g<prefix>[REDACTED]",
+    ),
+    (
+        "json-secret",
+        re.compile(
+            r'(?i)(?P<prefix>"[^"\r\n]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[^"\r\n]*"\s*:\s*")'
+            r'(?P<value>(?!\[REDACTED)[^"\r\n]+)(?P<suffix>")'
+        ),
+        r"\g<prefix>[REDACTED]\g<suffix>",
+    ),
+    (
+        "connection-string-password",
+        re.compile(
+            r"(?i)(?P<prefix>\b(?:password|passwd|pwd)\s*=\s*)"
+            r"(?P<value>\"[^\"\r\n]*\"|'[^'\r\n]*'|[^;\r\n]+)(?P<suffix>;)"
+        ),
+        r"\g<prefix>[REDACTED]\g<suffix>",
+    ),
 )
 
 _SENSITIVE_ASSIGNMENT = re.compile(
-    r"(?im)^(?P<prefix>\s*[+\-]?\s*(?:export\s+)?(?:[A-Z0-9_.-]*(?:TOKEN|SECRET|PASSWORD|PASSWD|PWD|API[_-]?KEY|ACCESS[_-]?KEY|PRIVATE[_-]?KEY)[A-Z0-9_.-]*)\s*[:=]\s*)"
+    r"(?im)^(?P<prefix>\s*[+\-]?\s*(?:export\s+)?(?P<key>[A-Z0-9_.-]*(?:TOKEN|SECRET|PASSWORD|PASSWD|PWD|API[_-]?KEY|ACCESS[_-]?KEY|PRIVATE[_-]?KEY)[A-Z0-9_.-]*)\s*[:=]\s*)"
     r"(?P<quote>['\"]?)(?P<value>[^\r\n'\"]{4,}|[^\r\n]{8,})(?P=quote)\s*$"
 )
 
@@ -159,6 +211,10 @@ def redact_text(text: str) -> tuple[str, list[RedactionFinding]]:
             counts[category] = counts.get(category, 0) + count
 
     def replace_assignment(match: re.Match[str]) -> str:
+        key = match.group("key").lower()
+        value = match.group("value").lstrip()
+        if key in {"pwd", "oldpwd"} or value.startswith("[REDACTED"):
+            return match.group(0)
         counts["sensitive-assignment"] = counts.get("sensitive-assignment", 0) + 1
         return f"{match.group('prefix')}[REDACTED]"
 
@@ -215,7 +271,11 @@ def run_command(args: Sequence[str], *, cwd: Path, timeout: float = 8.0) -> tupl
 
 def run_git(repo: Path, args: Sequence[str], *, timeout: float = 8.0) -> str:
     code, stdout, _ = run_command(["git", *args], cwd=repo, timeout=timeout)
-    return stdout.strip() if code == 0 else ""
+    if code != 0:
+        return ""
+    # Preserve leading whitespace: porcelain status lines start with an
+    # intentional space for worktree-only changes, and diff context lines do too.
+    return stdout.rstrip("\r\n")
 
 
 def find_git_root(path: Path) -> Path:

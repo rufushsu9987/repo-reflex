@@ -8,15 +8,15 @@ This file records checks actually executed against the release candidate. A comm
 
 - Command: `python -m unittest discover -s tests -v`
 - Expected: all standard-library unit tests pass with exit code 0.
-- Last result: passed on 2026-08-07.
-- Observed: 17 tests ran; 17 passed; exit code 0.
+- Last result: passed on 2026-12-30.
+- Observed: 30 tests ran; 30 passed; exit code 0.
 
 ### Skill validation
 
 - Command: `python scripts/validate_reflex.py . --strict --json`
 - Expected: `passed` is `true`, score is at least 80, and both blocker and warning arrays are empty.
-- Last result: passed on 2026-08-07.
-- Observed: root `repo-reflex` scored 99/100 with zero blockers and zero warnings. `pnpm-ci-cache` and `terraform-workload-identity` each scored 100/100 under strict validation.
+- Last result: passed on 2026-12-30.
+- Observed: root `repo-reflex`, `pnpm-ci-cache`, and `terraform-workload-identity` each scored 100/100 under strict validation with zero blockers and zero warnings.
 
 ### Reproducible package
 

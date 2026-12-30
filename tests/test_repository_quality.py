@@ -43,6 +43,17 @@ class RepositoryQualityTest(unittest.TestCase):
         self.assertIn("no network calls", readme.lower())
         self.assertIn("private chain-of-thought", readme.lower())
 
+    def test_readmes_document_global_install_script_locations(self) -> None:
+        for filename in ("README.md", "README.zh-TW.md"):
+            with self.subTest(filename=filename):
+                readme = (ROOT / filename).read_text(encoding="utf-8")
+                self.assertIn("$SKILL_DIR/scripts/", readme)
+                self.assertIn("$SKILL_DIR/scripts/collect_evidence.py", readme)
+                self.assertIn("repo-reflex/SKILL.md", readme)
+                self.assertIn("~/.claude/skills/repo-reflex/", readme)
+                self.assertIn("~/.codex/skills/repo-reflex/", readme)
+                self.assertIn("~/.cursor/skills/repo-reflex/", readme)
+
     def test_bundled_scripts_are_dependency_free_and_do_not_open_network_clients(self) -> None:
         pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertRegex(pyproject, r"(?m)^dependencies = \[\]$")

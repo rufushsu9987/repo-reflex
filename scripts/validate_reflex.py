@@ -24,6 +24,30 @@ class Finding:
     path: str | None = None
 
 
+_SECURITY_WEAKENING_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("verify-false", re.compile(r"(?i)\bverify\s*=\s*false\b")),
+    ("insecure-flag", re.compile(r"(?i)(?<![\w-])--insecure\b")),
+    ("no-check-certificate", re.compile(r"(?i)--no-check-certificate\b")),
+    ("node-tls-reject-off", re.compile(r"(?i)\bNODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['\"]?0\b")),
+    ("python-https-verify-off", re.compile(r"(?i)\bPYTHONHTTPSVERIFY\s*=\s*['\"]?0\b")),
+    ("git-ssl-no-verify", re.compile(r"(?i)\bGIT_SSL_NO_VERIFY\s*=\s*['\"]?(?:1|true)\b")),
+    ("ssl-verify-off", re.compile(r"(?i)\b(?:sslVerify|strict-ssl)\s*['\"]?\s*[:=]\s*['\"]?(?:false|0|no)\b")),
+    ("reject-unauthorized-false", re.compile(r"(?i)\brejectUnauthorized\s*['\"]?\s*[:=]\s*['\"]?false\b")),
+    ("insecure-skip-verify", re.compile(r"(?i)\bInsecureSkipVerify\s*['\"]?\s*[:=]\s*['\"]?true\b")),
+    ("curl-insecure", re.compile(r"(?i)(?<![\w-])curl\b[^\n]*\s-[A-Za-z]*k[A-Za-z]*(?=[\s;&|)'\"]|$)")),
+)
+
+
+def _is_repository_root_skill(root: Path, name: str) -> bool:
+    """Allow the RepoReflex repository root skill to be cloned under any folder name."""
+    return (
+        name == "repo-reflex"
+        and (root / "scripts" / "validate_reflex.py").is_file()
+        and (root / "scripts" / "_common.py").is_file()
+        and (root / "references" / "quality-gates.md").is_file()
+    )
+
+
 def _sections(body: str) -> set[str]:
     return {re.sub(r"\s+", " ", m.group(1).strip().lower()) for m in re.finditer(r"(?m)^##+\s+(.+?)\s*$", body)}
 
@@ -37,6 +61,7 @@ def _has_section(body: str, name: str) -> bool:
 def _load_evals(root: Path, name: str, blockers: list[Finding]) -> dict[str, Any] | None:
     path = root / "assets" / "evals.json"
     if not path.is_file():
+        blockers.append(Finding("evals-missing", "Add assets/evals.json with positive and negative triggers.", str(path)))
         return None
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
@@ -83,10 +108,21 @@ def validate_skill(path: Path) -> dict[str, Any]:
         blockers.append(Finding("name-invalid", "name must be a 1-64 character lowercase alphanumeric/hyphen slug.", "SKILL.md"))
     if not description or len(description) > 1024:
         blockers.append(Finding("description-invalid", "description must contain 1-1024 characters.", "SKILL.md"))
-    if name and root.name != name:
+    if name and root.name != name and not _is_repository_root_skill(root, name):
         blockers.append(Finding("directory-name-mismatch", f"skill directory '{root.name}' must match frontmatter name '{name}'.", str(root)))
-    if "TODO:" in text or "{{" in text or "}}" in text:
-        blockers.append(Finding("unresolved-placeholder", "SKILL.md contains unresolved TODO or template placeholders.", "SKILL.md"))
+    markdown_files: list[tuple[Path, str]] = [(skill_file, text)]
+    references_dir = root / "references"
+    if references_dir.is_dir():
+        for reference in sorted(references_dir.rglob("*.md")):
+            markdown_files.append((reference, read_text(reference)))
+
+    for markdown_path, markdown_text in markdown_files:
+        relative_markdown = markdown_path.relative_to(root).as_posix()
+        if re.search(r"\bTODO\b", markdown_text) or "{{" in markdown_text or "}}" in markdown_text:
+            blockers.append(Finding("unresolved-placeholder", f"{relative_markdown} contains unresolved TODO or template placeholders.", relative_markdown))
+        for label, pattern in _SECURITY_WEAKENING_PATTERNS:
+            if pattern.search(markdown_text):
+                blockers.append(Finding("security-control-disabled", f"Instructions must not disable security controls ({label}).", relative_markdown))
 
     for target in relative_markdown_links(text):
         destination = (root / target).resolve()
@@ -113,9 +149,7 @@ def validate_skill(path: Path) -> dict[str, Any]:
         blockers.append(Finding("observable-exit-criterion-missing", "Verification must define an observable success criterion.", "SKILL.md"))
 
     evals = _load_evals(root, name, blockers)
-    if evals is None:
-        warnings.append(Finding("evals-missing", "Add assets/evals.json with positive and negative triggers.", str(root)))
-    else:
+    if evals is not None:
         if not evals.get("positive_triggers"):
             warnings.append(Finding("positive-triggers-empty", "At least one positive trigger is required.", str(root)))
         if not evals.get("negative_triggers"):

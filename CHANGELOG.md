@@ -4,6 +4,15 @@ All notable changes to RepoReflex will be documented here. The project follows S
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve leading whitespace in Git porcelain status output so the first unstaged filename is not truncated.
+- Include committed fix diffs when the tracked working tree is clean and include redacted contents of untracked text files.
+- Expand redaction for JSON password fields, query-string tokens, Basic auth, cookies, bare AWS secret keys, connection-string passwords, and unclosed private-key blocks; stop redacting shell `PWD`/`pwd` variables.
+- Reject security-control-disabling instructions, unresolved TODOs in `references/*.md`, and missing `assets/evals.json` during validation.
+- Document global-install script locations and how to locate the installed skill directory in both READMEs.
+- Allow the repository root skill to validate from a differently named clone directory while keeping nested directory-name checks strict.
+
 ### Planned
 
 - Inventory overlap report across repository reflexes.

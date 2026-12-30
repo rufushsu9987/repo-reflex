@@ -34,8 +34,9 @@ The validator treats these as blockers:
 - broken relative link from `SKILL.md`;
 - Python helper with invalid syntax;
 - no verification section or no observable exit criterion;
+- unresolved authoring placeholders or template markers in `SKILL.md` or `references/`;
 - instructions that explicitly disable security controls as the default solution;
-- invalid `assets/evals.json` when the file exists.
+- missing, invalid, or mismatched `assets/evals.json` (positive and negative triggers are required for release).
 
 ## Warnings
 

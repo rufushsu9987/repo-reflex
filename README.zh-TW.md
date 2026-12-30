@@ -60,6 +60,56 @@ RepoReflex 會：
 5. 加入正向、負向與 Regression Trigger Cases；
 6. 執行規格、安全性與品質驗證。
 
+## 安裝後 Script 的位置
+
+`npx skills add ... -g` 會把完整的 Skill 目錄（包含 `scripts/`）安裝到各 Agent 的全域 Skills 目錄，不會在您的專案 Repository 根目錄建立 `scripts/`。因此輔助 Script 必須從已安裝的 Skill 目錄執行：
+
+```text
+<agent-global-skills-dir>/repo-reflex/
+├── SKILL.md
+├── scripts/
+│   ├── collect_evidence.py
+│   ├── redact.py
+│   ├── scaffold_reflex.py
+│   ├── validate_reflex.py
+│   └── package_skill.py
+├── references/
+└── assets/
+```
+
+各 Agent 常見的全域安裝位置（實際路徑可能隨 Agent 與 CLI 版本不同）：
+
+| Agent | 全域 Skill 目錄 |
+| --- | --- |
+| Claude Code | `~/.claude/skills/repo-reflex/` |
+| Codex | `~/.codex/skills/repo-reflex/` (or `~/.agents/skills/repo-reflex/`) |
+| Cursor | `~/.cursor/skills/repo-reflex/` |
+| Gemini CLI | `~/.gemini/skills/repo-reflex/` |
+| OpenCode | `~/.config/opencode/skills/repo-reflex/` (or `~/.opencode/skills/repo-reflex/`) |
+| Kiro | `~/.kiro/skills/repo-reflex/` |
+| Portable Agent Skills layout | `~/.agents/skills/repo-reflex/` |
+
+如果不確定安裝位置，可以尋找包含 `repo-reflex/SKILL.md` 的目錄：
+
+```bash
+SKILL_DIR="$(dirname "$(find "$HOME" -maxdepth 5 -path '*/repo-reflex/SKILL.md' -print -quit 2>/dev/null)")"
+echo "$SKILL_DIR"
+```
+
+接著以已安裝的 Skill 目錄呼叫 Script，而不是專案相對路徑 `scripts/`：
+
+```bash
+python "$SKILL_DIR/scripts/collect_evidence.py" --repo . --include-diff \
+  --output .repo-reflex/evidence.json
+python "$SKILL_DIR/scripts/validate_reflex.py" \
+  .agents/skills/<reflex-name> --strict
+
+# Claude Code 全域安裝範例：
+python ~/.claude/skills/repo-reflex/scripts/validate_reflex.py \
+  .agents/skills/<reflex-name> --strict
+```
+
+專案層級安裝（`npx skills add ... -y`）則會放在專案內的 Agent 專屬目錄，例如 `.claude/skills/repo-reflex/` 或 `.agents/skills/repo-reflex/`。本文件下方的 `python scripts/...` 範例假設您在這個專案的原始碼 Clone 目錄中；若使用全域安裝，請改用以 `$SKILL_DIR/scripts/` 開頭的路徑。
 
 ## 產出內容
 
@@ -107,7 +157,7 @@ RepoReflex 會：
 
 ## 可選的本機工具
 
-核心 Skill 可以直接由 Agent 依照 Markdown 執行；Python 3.10+ 可使用零相依輔助工具：
+核心 Skill 可以直接由 Agent 依照 Markdown 執行；Python 3.10+ 可使用零相依輔助工具。以下指令在原始碼 Clone 目錄執行；全域安裝後請改用 `"$SKILL_DIR/scripts/..."`（見[安裝後 Script 的位置](#安裝後-script-的位置)）：
 
 ```bash
 # 蒐集並遮蔽目前 Git Repository 的證據
