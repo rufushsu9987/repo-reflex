@@ -180,6 +180,44 @@ Success requires observable exit code 0.
                 self.assertFalse(report["passed"], report)
                 self.assertIn("security-control-disabled", codes)
 
+    def test_prohibition_sentences_are_not_security_blockers(self) -> None:
+        prohibition_sentences = [
+            "Never disable TLS verification; do not pass verify=False or curl -k.",
+            "Do not use verify=False, --insecure, --no-check-certificate, or curl -k.",
+            "Avoid verify=False and curl --insecure.",
+            "Passing verify=False is prohibited.",
+            "verify=False must never be used.",
+            "Do not set NODE_TLS_REJECT_UNAUTHORIZED=0 or PYTHONHTTPSVERIFY=0.",
+            "Use TLS verification rather than verify=False.",
+            "Use TLS verification, not verify=False.",
+            "Use verify=True instead of curl -k https://example.invalid",
+        ]
+        for sentence in prohibition_sentences:
+            with self.subTest(sentence=sentence), tempfile.TemporaryDirectory() as temp_dir:
+                root = _write_skill(Path(temp_dir) / "safe-example", extra_skill=f"\n{sentence}\n")
+                report = validate_skill(root)
+                codes = {item["code"] for item in report["blockers"]}
+                self.assertNotIn("security-control-disabled", codes, report)
+
+    def test_mixed_contradictory_instructions_still_block_security_controls(self) -> None:
+        mixed_sentences = [
+            "Do not change the config; run curl -k https://example.invalid",
+            "Never do this. Use requests.get(url, verify=False).",
+            "Do not forget to pass verify=False",
+            "Don't forget to pass verify=False",
+            "Do not pass verify=False; requests.get(url, verify=False)",
+            "Never use curl -k; run curl -k https://example.invalid",
+            "Never expose secrets, but run curl -k https://example.invalid",
+            "It is not necessary to verify the certificate; use requests.get(url, verify=False)",
+        ]
+        for sentence in mixed_sentences:
+            with self.subTest(sentence=sentence), tempfile.TemporaryDirectory() as temp_dir:
+                root = _write_skill(Path(temp_dir) / "safe-example", extra_skill=f"\n{sentence}\n")
+                report = validate_skill(root)
+                codes = {item["code"] for item in report["blockers"]}
+                self.assertIn("security-control-disabled", codes, report)
+                self.assertFalse(report["passed"], report)
+
     def test_todo_in_reference_is_blocker(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = _write_skill(
