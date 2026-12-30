@@ -62,6 +62,57 @@ Update the existing reflex so this failure cannot recur.
 
 RepoReflex will inspect the current repository and visible task evidence, decide whether a skill is justified, redact sensitive values, create or update the smallest durable artifact, add trigger/regression cases, and validate it.
 
+### Where the helper scripts live
+
+`npx skills add ... -g` installs the whole skill directory — including `scripts/` — into each selected agent's global skills directory. It does not create a `scripts/` directory in your project repository. The helpers run from the installed skill directory:
+
+```text
+<agent-global-skills-dir>/repo-reflex/
+├── SKILL.md
+├── scripts/
+│   ├── collect_evidence.py
+│   ├── redact.py
+│   ├── scaffold_reflex.py
+│   ├── validate_reflex.py
+│   └── package_skill.py
+├── references/
+└── assets/
+```
+
+Typical global locations (the exact path can vary by agent and CLI version):
+
+| Agent | Global skill directory |
+| --- | --- |
+| Claude Code | `~/.claude/skills/repo-reflex/` |
+| Codex | `~/.codex/skills/repo-reflex/` (or `~/.agents/skills/repo-reflex/`) |
+| Cursor | `~/.cursor/skills/repo-reflex/` |
+| Gemini CLI | `~/.gemini/skills/repo-reflex/` |
+| OpenCode | `~/.config/opencode/skills/repo-reflex/` (or `~/.opencode/skills/repo-reflex/`) |
+| Kiro | `~/.kiro/skills/repo-reflex/` |
+| Portable Agent Skills layout | `~/.agents/skills/repo-reflex/` |
+
+If you are unsure where the installer placed the skill, locate the directory that contains its `SKILL.md`:
+
+```bash
+SKILL_DIR="$(dirname "$(find "$HOME" -maxdepth 5 -path '*/repo-reflex/SKILL.md' -print -quit 2>/dev/null)")"
+echo "$SKILL_DIR"
+```
+
+Then call the helpers through that installed skill directory instead of a repository-relative `scripts/` path:
+
+```bash
+python "$SKILL_DIR/scripts/collect_evidence.py" --repo . --include-diff \
+  --output .repo-reflex/evidence.json
+python "$SKILL_DIR/scripts/validate_reflex.py" \
+  .agents/skills/<reflex-name> --strict
+
+# Example for a Claude Code global install:
+python ~/.claude/skills/repo-reflex/scripts/validate_reflex.py \
+  .agents/skills/<reflex-name> --strict
+```
+
+Project-local installs (`npx skills add ... -y`) live inside the project under agent-specific directories such as `.claude/skills/repo-reflex/` or `.agents/skills/repo-reflex/`. The `python scripts/...` examples below assume you are in a clone of this source repository; after a global install, prefix the script path with the installed skill directory.
+
 
 ## What it creates
 
@@ -154,7 +205,7 @@ python scripts/validate_reflex.py . --json
 
 ## Optional deterministic helpers
 
-The core skill is readable and can be followed manually. Python 3.10+ unlocks these zero-dependency helpers:
+The core skill is readable and can be followed manually. Python 3.10+ unlocks these zero-dependency helpers. Run them from a clone of this repository, or use `"$SKILL_DIR/scripts/..."` after a global install (see [Where the helper scripts live](#where-the-helper-scripts-live)):
 
 ```bash
 # Collect a sanitized evidence packet from the current Git repository

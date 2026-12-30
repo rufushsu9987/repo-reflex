@@ -53,6 +53,70 @@ def _parse_status(status_text: str) -> tuple[list[dict[str, str]], list[str]]:
     return changes, skipped
 
 
+def _untracked_diff(repo: Path, changes: list[dict[str, str]], max_chars: int) -> tuple[str, str]:
+    """Render synthetic unified diffs and stats for untracked text files."""
+    diff_chunks: list[str] = []
+    stat_lines: list[str] = []
+    read_limit = max(4096, max_chars)
+    repo_root = repo.resolve()
+    for change in changes:
+        if change.get("status") != "??":
+            continue
+        relative = change.get("path", "")
+        if not relative:
+            continue
+        candidate_path = Path(relative)
+        if candidate_path.is_absolute() or is_sensitive_path(candidate_path):
+            continue
+        try:
+            file_path = (repo_root / candidate_path).resolve()
+            file_path.relative_to(repo_root)
+        except (OSError, ValueError):
+            continue
+        if not file_path.is_file():
+            continue
+        try:
+            with file_path.open("rb") as handle:
+                data = handle.read(read_limit)
+        except OSError:
+            continue
+        if b"\x00" in data[:8192]:
+            continue
+        text = data.decode("utf-8", errors="replace")
+        lines = text.splitlines()
+        posix_path = candidate_path.as_posix()
+        header = (
+            f"diff --git a/{posix_path} b/{posix_path}\n"
+            "new file mode 100644\n"
+            "--- /dev/null\n"
+            f"+++ b/{posix_path}\n"
+        )
+        if lines:
+            body = f"@@ -0,0 +1,{len(lines)} @@\n" + "\n".join(f"+{line}" for line in lines) + "\n"
+        else:
+            body = ""
+        diff_chunks.append(header + body)
+        stat_lines.append(f" {posix_path} | {len(lines)} +")
+    return "".join(diff_chunks), "\n".join(stat_lines)
+
+
+def _tracked_diff(repo: Path, *, stat: bool, has_head: bool, has_parent: bool) -> str:
+    options = ["--stat"] if stat else ["--no-ext-diff", "--unified=2"]
+    if has_head:
+        working = run_git(repo, ["diff", "HEAD", *options, "--", "."], timeout=12.0)
+        if not working.strip():
+            if has_parent:
+                return run_git(repo, ["diff", "HEAD^", "HEAD", *options, "--", "."], timeout=12.0)
+            # A one-commit repository still has committed evidence to show.
+            show_options = ["--stat"] if stat else ["--patch", "--no-ext-diff", "--unified=2"]
+            return run_git(repo, ["show", "--format=", *show_options, "HEAD", "--", "."], timeout=12.0)
+        return working
+    # Unborn HEAD: collect staged and unstaged tracked changes separately.
+    cached = run_git(repo, ["diff", "--cached", *options, "--", "."], timeout=12.0)
+    unstaged = run_git(repo, ["diff", *options, "--", "."], timeout=12.0)
+    return "\n".join(part for part in (cached, unstaged) if part.strip())
+
+
 def _detect_commands(repo: Path) -> list[dict[str, str]]:
     commands: list[dict[str, str]] = []
 
@@ -119,6 +183,8 @@ def collect_evidence(repo_path: Path, *, include_diff: bool = False, max_diff_ch
 
     branch = run_git(repo, ["branch", "--show-current"]) if is_git else ""
     head = run_git(repo, ["rev-parse", "--short=12", "HEAD"]) if is_git else ""
+    has_head = bool(head)
+    has_parent = bool(run_git(repo, ["rev-parse", "--verify", "--quiet", "HEAD^"])) if has_head else False
     status_text = run_git(repo, ["status", "--short", "--untracked-files=all"]) if is_git else ""
     changes, skipped_paths = _parse_status(status_text)
 
@@ -128,12 +194,15 @@ def collect_evidence(repo_path: Path, *, include_diff: bool = False, max_diff_ch
     diff_truncated = False
 
     if is_git:
-        diff_stat_raw = run_git(repo, ["diff", "HEAD", "--stat", "--", "."])
+        untracked_diff_text, untracked_stat = _untracked_diff(repo, changes, max_diff_chars)
+        tracked_stat = _tracked_diff(repo, stat=True, has_head=has_head, has_parent=has_parent)
+        diff_stat_raw = "\n".join(part for part in (tracked_stat, untracked_stat) if part.strip())
         diff_stat, findings = redact_text(diff_stat_raw)
         redaction_summary = merge_count_maps(redaction_summary, summarize_findings(findings))
 
         if include_diff:
-            raw_diff = run_git(repo, ["diff", "HEAD", "--no-ext-diff", "--unified=2", "--", "."], timeout=12.0)
+            tracked_diff = _tracked_diff(repo, stat=False, has_head=has_head, has_parent=has_parent)
+            raw_diff = "\n".join(part for part in (tracked_diff, untracked_diff_text) if part)
             safe_diff, findings = redact_text(raw_diff)
             redaction_summary = merge_count_maps(redaction_summary, summarize_findings(findings))
             if len(safe_diff) > max_diff_chars:
@@ -168,6 +237,7 @@ def collect_evidence(repo_path: Path, *, include_diff: bool = False, max_diff_ch
             "This packet contains observable repository evidence only.",
             "Commands are detected candidates and were not executed by the collector.",
             "Review all content before committing or publishing it.",
+            "Diff evidence includes the latest commit when the tracked working tree is clean, plus untracked text files.",
         ],
     }
 

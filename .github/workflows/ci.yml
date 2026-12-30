@@ -54,6 +54,14 @@ jobs:
       - name: Validate root and examples
         run: make validate
 
+      - name: Validate root from a differently named clone directory
+        shell: bash
+        run: |
+          target="$(mktemp -d)/different-clone-name"
+          mkdir -p "$target"
+          git archive HEAD | tar -x -C "$target"
+          python "$target/scripts/validate_reflex.py" "$target" --strict
+
       - name: Build release archive twice
         shell: bash
         run: |
