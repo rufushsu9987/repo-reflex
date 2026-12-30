@@ -39,7 +39,7 @@ A skipped file should be referenced only by role, for example “the runtime cre
 The deterministic redactor recognizes common forms of:
 
 - PEM private-key blocks, including unclosed blocks that lack an `END` marker;
-- GitHub, GitLab, Slack, AWS access and secret keys (including bare 40-character AWS secrets near an access key ID or with a high-entropy base64 shape), Google, and generic bearer tokens;
+- GitHub, GitLab, Slack, AWS access and secret keys (including bare 40-character AWS secrets near an access key ID or with a high-entropy random-looking base64 or alphanumeric shape), Google, and generic bearer tokens;
 - JSON Web Tokens and JSON fields such as `"password"` or `"access_token"`;
 - Basic authorization headers, `Cookie`/`Set-Cookie` headers, and query-string tokens such as `access_token=`;
 - authenticated URLs;

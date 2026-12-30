@@ -34,7 +34,7 @@ _SECURITY_WEAKENING_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("ssl-verify-off", re.compile(r"(?i)\b(?:sslVerify|strict-ssl)\s*['\"]?\s*[:=]\s*['\"]?(?:false|0|no)\b")),
     ("reject-unauthorized-false", re.compile(r"(?i)\brejectUnauthorized\s*['\"]?\s*[:=]\s*['\"]?false\b")),
     ("insecure-skip-verify", re.compile(r"(?i)\bInsecureSkipVerify\s*['\"]?\s*[:=]\s*['\"]?true\b")),
-    ("curl-insecure", re.compile(r"(?i)(?<![\w-])curl\b[^\n]*\s-[A-Za-z]*k[A-Za-z]*(?=[\s;&|)'\"]|$)")),
+    ("curl-insecure", re.compile(r"(?i)(?<![\w-])curl\b(?:(?!\bcurl\b)[^\n])*\s-[A-Za-z]*k[A-Za-z]*(?=[\s;&|)'\"]|$)")),
 )
 
 
@@ -63,9 +63,34 @@ _DIRECT_PREFIX_NEGATION_RE = re.compile(
     r"(?i)(?:\bnot|\bwithout(?:\s+(?:using|passing|running|setting|disabling))?)\s*$"
 )
 
-_NEGATION_EXCEPTION_RE = re.compile(
-    r"(?i)^\s*(?:(?:ever|again|accidentally|simply|just|also)\s+){0,2}"
-    r"(?:forget|forgot|omit|neglect|fail|skip|miss)(?:s|ted|ting|ed)?\b"
+_WEAKENING_ALTERNATIVE_RE = (
+    r"(?:verify\s*=\s*false|"
+    r"--insecure\b|"
+    r"--no-check-certificate\b|"
+    r"NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['\"]?0\b|"
+    r"PYTHONHTTPSVERIFY\s*=\s*['\"]?0\b|"
+    r"GIT_SSL_NO_VERIFY\s*=\s*['\"]?(?:1|true)\b|"
+    r"(?:sslVerify|strict-ssl)\s*['\"]?\s*[:=]\s*['\"]?(?:false|0|no)\b|"
+    r"rejectUnauthorized\s*['\"]?\s*[:=]\s*['\"]?false\b|"
+    r"InsecureSkipVerify\s*['\"]?\s*[:=]\s*['\"]?true\b|"
+    r"curl\s+-[A-Za-z]*k[A-Za-z]*)"
+)
+
+_PROHIBITION_VERB_RE = (
+    r"(?:use|using|pass|passing|run|running|set|setting|enable|enabling|disable|disabling|"
+    r"add|adding|include|including|specify|specifying|supply|supplying|send|sending|"
+    r"write|writing|accept|accepting|allow|allowing|invoke|invoking|call|calling|"
+    r"execute|executing|enable|turn\s+on|turn\s+off|provide|providing|put|putting|"
+    r"leave|leaving|curl)"
+)
+
+_PROHIBITION_GAP_RE = re.compile(
+    rf"(?i)^[\s`'\"\[]*"
+    rf"(?:(?:ever|again|accidentally|simply|just|also|directly|explicitly|strictly|actually|always)\s+){{0,3}}"
+    rf"(?:(?:{_PROHIBITION_VERB_RE})[\s`'\"]*)*"
+    rf"(?:{_WEAKENING_ALTERNATIVE_RE}[\s`'\"]*"
+    rf"(?:(?:[,/]|\band\b|\bor\b)[\s`'\"]*(?:(?:{_PROHIBITION_VERB_RE})[\s`'\"]*)*)?)*"
+    rf"$"
 )
 
 _PROHIBITION_AFTER_RE = re.compile(
@@ -100,7 +125,8 @@ def _is_prohibited_mention(clause: str, match: re.Match[str]) -> bool:
     markers = list(_PROHIBITION_MARKER_RE.finditer(prefix))
     if markers:
         marker = markers[-1]
-        if not _NEGATION_EXCEPTION_RE.match(prefix[marker.end() :]):
+        gap = prefix[marker.end() :]
+        if len(gap) <= 200 and _PROHIBITION_GAP_RE.fullmatch(gap):
             return True
     if _DIRECT_PREFIX_NEGATION_RE.search(prefix):
         return True

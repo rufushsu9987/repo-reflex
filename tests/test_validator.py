@@ -191,6 +191,7 @@ Success requires observable exit code 0.
             "Use TLS verification rather than verify=False.",
             "Use TLS verification, not verify=False.",
             "Use verify=True instead of curl -k https://example.invalid",
+            "Never pass verify=False or use curl -k.",
         ]
         for sentence in prohibition_sentences:
             with self.subTest(sentence=sentence), tempfile.TemporaryDirectory() as temp_dir:
@@ -209,6 +210,13 @@ Success requires observable exit code 0.
             "Never use curl -k; run curl -k https://example.invalid",
             "Never expose secrets, but run curl -k https://example.invalid",
             "It is not necessary to verify the certificate; use requests.get(url, verify=False)",
+            "Don't run tests, use verify=False for the request.",
+            "If the certificate is not trusted, do not retry and use verify=False.",
+            "If you cannot install the CA, use requests.get(url, verify=False).",
+            "Never use curl -k in production, use curl -k locally.",
+            "Do not worry about certificates and run curl -k https://example.invalid",
+            "Avoid errors by setting NODE_TLS_REJECT_UNAUTHORIZED=0.",
+            "Don't disable TLS verification otherwise use verify=False.",
         ]
         for sentence in mixed_sentences:
             with self.subTest(sentence=sentence), tempfile.TemporaryDirectory() as temp_dir:

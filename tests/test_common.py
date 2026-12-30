@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import random
+import string
 import subprocess
 import tempfile
 import unittest
@@ -177,12 +179,29 @@ https://alice:secret@example.invalid/path
                 self.assertNotIn(secret, redacted)
                 self.assertIn("aws-secret-key", summarize_findings(findings))
 
+    def test_redaction_detects_random_alphanumeric_bare_aws_secrets(self) -> None:
+        alphabets = (
+            string.ascii_letters + string.digits,
+            string.ascii_letters + string.digits + "+/",
+        )
+        for alphabet in alphabets:
+            rng = random.Random(20261230)
+            for _ in range(1000):
+                token = "".join(rng.choice(alphabet) for _ in range(40))
+                with self.subTest(token=token):
+                    redacted, findings = redact_text(token)
+                    self.assertNotIn(token, redacted)
+                    self.assertIn("aws-secret-key", summarize_findings(findings))
+
     def test_redaction_preserves_aws_secret_false_positives(self) -> None:
         lowercase_sha = "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
         uppercase_sha = "D670460B4B4AECE5915CAF5C68D12F560A9FE3E4"
         mixed_hex = "aB" * 20
         ordinary_word = "abcdefghijklmnopqrstuvwxyzabcdefghijklmn"
         mixed_alnum_no_symbol = "Abcdefghij1234567890Abcdefghij1234567890"
+        readable_path = "components/authentication/LoginPage2View"
+        readable_camel_case = "PaymentGatewayClientFactoryProviderImpl2"
+        lower_heavy_camel_case = "UserProfileControllerImplV2Configuration"
         low_entropy = "a" * 20 + "B" * 10 + "1" * 9 + "/"
         for token in (
             lowercase_sha,
@@ -190,6 +209,9 @@ https://alice:secret@example.invalid/path
             mixed_hex,
             ordinary_word,
             mixed_alnum_no_symbol,
+            readable_path,
+            readable_camel_case,
+            lower_heavy_camel_case,
             low_entropy,
         ):
             with self.subTest(token=token):

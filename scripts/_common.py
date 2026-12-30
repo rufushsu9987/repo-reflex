@@ -225,19 +225,29 @@ def _looks_like_bare_aws_secret(value: str, *, near_access_key: bool) -> bool:
         return False
     if near_access_key:
         return True
-    if not (
-        any(char.isupper() for char in value)
-        and any(char.islower() for char in value)
-        and any(char.isdigit() for char in value)
-        and ("/" in value or "+" in value)
-    ):
+    classes: list[int] = []
+    for char in value:
+        if char.isupper():
+            classes.append(0)
+        elif char.islower():
+            classes.append(1)
+        elif char.isdigit():
+            classes.append(2)
+        else:
+            classes.append(3)
+    # Random-looking secrets switch frequently between upper, lower, digit,
+    # and symbol classes; readable identifiers and paths do not.
+    switches = sum(left != right for left, right in zip(classes, classes[1:]))
+    if switches < 12:
+        return False
+    if classes.count(1) > 31:
         return False
     frequencies = Counter(value)
     entropy = -sum(
         (count / len(value)) * math.log2(count / len(value))
         for count in frequencies.values()
     )
-    return entropy >= 3.0
+    return entropy >= 3.8
 
 
 def _redact_bare_aws_secret_keys(text: str) -> tuple[str, int]:
