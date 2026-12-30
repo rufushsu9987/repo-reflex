@@ -35,7 +35,7 @@ The validator treats these as blockers:
 - Python helper with invalid syntax;
 - no verification section or no observable exit criterion;
 - unresolved authoring placeholders or template markers in `SKILL.md` or `references/`;
-- instructions that explicitly disable security controls as the default solution;
+- actual instructions that explicitly disable security controls as the default solution (prohibitive or negated mentions do not block, but mixed clauses that still contain an unsafe instruction do);
 - missing, invalid, or mismatched `assets/evals.json` (positive and negative triggers are required for release).
 
 ## Warnings

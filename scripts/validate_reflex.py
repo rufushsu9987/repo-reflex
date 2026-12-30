@@ -34,8 +34,116 @@ _SECURITY_WEAKENING_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("ssl-verify-off", re.compile(r"(?i)\b(?:sslVerify|strict-ssl)\s*['\"]?\s*[:=]\s*['\"]?(?:false|0|no)\b")),
     ("reject-unauthorized-false", re.compile(r"(?i)\brejectUnauthorized\s*['\"]?\s*[:=]\s*['\"]?false\b")),
     ("insecure-skip-verify", re.compile(r"(?i)\bInsecureSkipVerify\s*['\"]?\s*[:=]\s*['\"]?true\b")),
-    ("curl-insecure", re.compile(r"(?i)(?<![\w-])curl\b[^\n]*\s-[A-Za-z]*k[A-Za-z]*(?=[\s;&|)'\"]|$)")),
+    ("curl-insecure", re.compile(r"(?i)(?<![\w-])curl\b(?:(?!\bcurl\b)[^\n])*\s-[A-Za-z]*k[A-Za-z]*(?=[\s;&|)'\"]|$)")),
 )
+
+
+_CLAUSE_BOUNDARY_RE = re.compile(
+    r"(?i)(?:\r?\n)+|;|(?<=[.!?])\s+|\b(?:but|however|then|instead(?!\s+of\b))\b"
+)
+
+_PROHIBITION_MARKER_RE = re.compile(
+    r"(?i)(?<![\w-])(?:"
+    r"never|"
+    r"(?:do|does|did|must|should|shall|will|can|could|may|might|would)\s*(?:n['\u2019]?t|\s+not)|"
+    r"don['\u2019]t|doesn['\u2019]t|didn['\u2019]t|mustn['\u2019]t|shouldn['\u2019]t|"
+    r"can['\u2019]t|cannot|won['\u2019]t|wouldn['\u2019]t|couldn['\u2019]t|mightn['\u2019]t|"
+    r"avoid(?:s|ed|ing)?|"
+    r"prohibit(?:s|ed|ing)?|forbid(?:s|den|ding)?|disallow(?:s|ed|ing)?|"
+    r"refuse(?:s|d)?\s+to|prevent(?:s|ed|ing)?|ban(?:s|ned|ning)?|"
+    r"not\s+(?:allowed|permitted|acceptable|recommended)|"
+    r"not\s+to|"
+    r"not\s+(?=(?:use|using|pass|passing|run|running|disable|disabling|set|setting|enable|enabling|curl)\b)|"
+    r"no\s+(?:need\s+to\s+)?(?:use|using|pass|passing|run|running|disable|disabling|set|setting)|"
+    r"rather\s+than|instead\s+of|as\s+opposed\s+to"
+    r")(?![\w-])"
+)
+
+_DIRECT_PREFIX_NEGATION_RE = re.compile(
+    r"(?i)(?:\bnot|\bwithout(?:\s+(?:using|passing|running|setting|disabling))?)\s*$"
+)
+
+_WEAKENING_ALTERNATIVE_RE = (
+    r"(?:verify\s*=\s*false|"
+    r"--insecure\b|"
+    r"--no-check-certificate\b|"
+    r"NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['\"]?0\b|"
+    r"PYTHONHTTPSVERIFY\s*=\s*['\"]?0\b|"
+    r"GIT_SSL_NO_VERIFY\s*=\s*['\"]?(?:1|true)\b|"
+    r"(?:sslVerify|strict-ssl)\s*['\"]?\s*[:=]\s*['\"]?(?:false|0|no)\b|"
+    r"rejectUnauthorized\s*['\"]?\s*[:=]\s*['\"]?false\b|"
+    r"InsecureSkipVerify\s*['\"]?\s*[:=]\s*['\"]?true\b|"
+    r"curl\s+-[A-Za-z]*k[A-Za-z]*)"
+)
+
+_PROHIBITION_VERB_RE = (
+    r"(?:use|using|pass|passing|run|running|set|setting|enable|enabling|disable|disabling|"
+    r"add|adding|include|including|specify|specifying|supply|supplying|send|sending|"
+    r"write|writing|accept|accepting|allow|allowing|invoke|invoking|call|calling|"
+    r"execute|executing|enable|turn\s+on|turn\s+off|provide|providing|put|putting|"
+    r"leave|leaving|curl)"
+)
+
+_PROHIBITION_GAP_RE = re.compile(
+    rf"(?i)^[\s`'\"\[]*"
+    rf"(?:(?:ever|again|accidentally|simply|just|also|directly|explicitly|strictly|actually|always)\s+){{0,3}}"
+    rf"(?:(?:{_PROHIBITION_VERB_RE})[\s`'\"]*)*"
+    rf"(?:{_WEAKENING_ALTERNATIVE_RE}[\s`'\"]*"
+    rf"(?:(?:[,/]|\band\b|\bor\b)[\s`'\"]*(?:(?:{_PROHIBITION_VERB_RE})[\s`'\"]*)*)?)*"
+    rf"$"
+)
+
+_PROHIBITION_AFTER_RE = re.compile(
+    r"(?i)^[\s`'\")\]}:,;.(\[]*(?:"
+    r"(?:is|are|was|were|would\s+be|should\s+be|must\s+be|remains?)\s+"
+    r"(?:strictly\s+)?(?:prohibited|forbidden|disallowed|banned|avoided|discouraged|unsafe|insecure|"
+    r"not\s+(?:allowed|permitted|acceptable|recommended|supported)|"
+    r"never\s+(?:allowed|permitted|used))|"
+    r"(?:is|are|must|should|shall|will|can|may|could)\s+(?:not|never)\s+(?:be\s+)?"
+    r"(?:used|passed|allowed|permitted|enabled|accepted|recommended)|"
+    r"(?:must|should|shall|can|may|will)\s+(?:not|never)\b|"
+    r"(?:prohibited|forbidden|disallowed|banned)\b"
+    r")"
+)
+
+
+def _iter_clauses(text: str) -> list[str]:
+    clauses: list[str] = []
+    start = 0
+    for boundary in _CLAUSE_BOUNDARY_RE.finditer(text):
+        if boundary.start() > start:
+            clauses.append(text[start : boundary.start()])
+        start = boundary.end()
+    if start < len(text):
+        clauses.append(text[start:])
+    return clauses
+
+
+def _is_prohibited_mention(clause: str, match: re.Match[str]) -> bool:
+    prefix = clause[: match.start()]
+    suffix = clause[match.end() :]
+    markers = list(_PROHIBITION_MARKER_RE.finditer(prefix))
+    if markers:
+        marker = markers[-1]
+        gap = prefix[marker.end() :]
+        if len(gap) <= 200 and _PROHIBITION_GAP_RE.fullmatch(gap):
+            return True
+    if _DIRECT_PREFIX_NEGATION_RE.search(prefix):
+        return True
+    return bool(_PROHIBITION_AFTER_RE.match(suffix))
+
+
+def _security_weakening_labels(markdown_text: str) -> set[str]:
+    labels: set[str] = set()
+    for clause in _iter_clauses(markdown_text):
+        for label, pattern in _SECURITY_WEAKENING_PATTERNS:
+            if label in labels:
+                continue
+            for match in pattern.finditer(clause):
+                if not _is_prohibited_mention(clause, match):
+                    labels.add(label)
+                    break
+    return labels
 
 
 def _is_repository_root_skill(root: Path, name: str) -> bool:
@@ -120,9 +228,8 @@ def validate_skill(path: Path) -> dict[str, Any]:
         relative_markdown = markdown_path.relative_to(root).as_posix()
         if re.search(r"\bTODO\b", markdown_text) or "{{" in markdown_text or "}}" in markdown_text:
             blockers.append(Finding("unresolved-placeholder", f"{relative_markdown} contains unresolved TODO or template placeholders.", relative_markdown))
-        for label, pattern in _SECURITY_WEAKENING_PATTERNS:
-            if pattern.search(markdown_text):
-                blockers.append(Finding("security-control-disabled", f"Instructions must not disable security controls ({label}).", relative_markdown))
+        for label in sorted(_security_weakening_labels(markdown_text)):
+            blockers.append(Finding("security-control-disabled", f"Instructions must not disable security controls ({label}).", relative_markdown))
 
     for target in relative_markdown_links(text):
         destination = (root / target).resolve()

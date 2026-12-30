@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import math
 import re
 import subprocess
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Iterator, Mapping, Sequence
@@ -109,17 +111,17 @@ _SECRET_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "[REDACTED SLACK TOKEN]",
     ),
     (
-        "aws-access-key",
-        re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
-        "[REDACTED AWS ACCESS KEY]",
-    ),
-    (
         "aws-secret-key",
         re.compile(
             r"(?i)\b(?P<prefix>(?:aws[_-]?)?(?:secret[_-]?access[_-]?key|secret[_-]?key)\b[\"']?\s*[:=]\s*[\"']?)"
             r"(?P<value>[A-Za-z0-9/+=_-]{40})(?![A-Za-z0-9/+=_-])"
         ),
         r"\g<prefix>[REDACTED AWS SECRET ACCESS KEY]",
+    ),
+    (
+        "aws-access-key",
+        re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
+        "[REDACTED AWS ACCESS KEY]",
     ),
     (
         "google-api-key",
@@ -187,6 +189,85 @@ _SENSITIVE_ASSIGNMENT = re.compile(
 
 _NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
+_AWS_ACCESS_KEY_CONTEXT_RE = re.compile(
+    r"(?:\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\[REDACTED AWS ACCESS KEY\])"
+)
+_BARE_AWS_SECRET_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z0-9/+])[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])"
+)
+_HEX_40_RE = re.compile(r"[0-9A-Fa-f]{40}")
+_AWS_CONTEXT_WINDOW = 120
+
+
+def _looks_like_filesystem_path(value: str) -> bool:
+    """Return True only for values that resemble an operating-system path."""
+    value = value.strip()
+    if not value:
+        return False
+    if value.startswith(("/", "~/", "./", "../", "\\\\")):
+        return True
+    return bool(
+        len(value) >= 3
+        and value[0].isalpha()
+        and value[1] == ":"
+        and value[2] in "\\/"
+    )
+
+
+def _is_near_aws_access_key(text: str, start: int, end: int) -> bool:
+    window_start = max(0, start - _AWS_CONTEXT_WINDOW)
+    window_end = min(len(text), end + _AWS_CONTEXT_WINDOW)
+    return bool(_AWS_ACCESS_KEY_CONTEXT_RE.search(text[window_start:window_end]))
+
+
+def _looks_like_bare_aws_secret(value: str, *, near_access_key: bool) -> bool:
+    if _HEX_40_RE.fullmatch(value):
+        return False
+    if near_access_key:
+        return True
+    classes: list[int] = []
+    for char in value:
+        if char.isupper():
+            classes.append(0)
+        elif char.islower():
+            classes.append(1)
+        elif char.isdigit():
+            classes.append(2)
+        else:
+            classes.append(3)
+    # Random-looking secrets switch frequently between upper, lower, digit,
+    # and symbol classes; readable identifiers and paths do not.
+    switches = sum(left != right for left, right in zip(classes, classes[1:]))
+    if switches < 12:
+        return False
+    if classes.count(1) > 31:
+        return False
+    frequencies = Counter(value)
+    entropy = -sum(
+        (count / len(value)) * math.log2(count / len(value))
+        for count in frequencies.values()
+    )
+    return entropy >= 3.8
+
+
+def _redact_bare_aws_secret_keys(text: str) -> tuple[str, int]:
+    pieces: list[str] = []
+    last = 0
+    count = 0
+    for match in _BARE_AWS_SECRET_TOKEN_RE.finditer(text):
+        value = match.group(0)
+        near_access_key = _is_near_aws_access_key(text, match.start(), match.end())
+        if not _looks_like_bare_aws_secret(value, near_access_key=near_access_key):
+            continue
+        pieces.append(text[last:match.start()])
+        pieces.append("[REDACTED AWS SECRET ACCESS KEY]")
+        last = match.end()
+        count += 1
+    if not count:
+        return text, 0
+    pieces.append(text[last:])
+    return "".join(pieces), count
+
 
 def is_sensitive_path(path: Path) -> bool:
     """Return True for paths that should never be read into evidence by default."""
@@ -204,7 +285,9 @@ def is_sensitive_path(path: Path) -> bool:
 def redact_text(text: str) -> tuple[str, list[RedactionFinding]]:
     """Redact common credentials while returning category counts only."""
     counts: dict[str, int] = {}
-    redacted = text
+    redacted, bare_aws_count = _redact_bare_aws_secret_keys(text)
+    if bare_aws_count:
+        counts["aws-secret-key"] = counts.get("aws-secret-key", 0) + bare_aws_count
     for category, pattern, replacement in _SECRET_RULES:
         redacted, count = pattern.subn(replacement, redacted)
         if count:
@@ -213,7 +296,9 @@ def redact_text(text: str) -> tuple[str, list[RedactionFinding]]:
     def replace_assignment(match: re.Match[str]) -> str:
         key = match.group("key").lower()
         value = match.group("value").lstrip()
-        if key in {"pwd", "oldpwd"} or value.startswith("[REDACTED"):
+        if value.startswith("[REDACTED"):
+            return match.group(0)
+        if key in {"pwd", "oldpwd"} and _looks_like_filesystem_path(value):
             return match.group(0)
         counts["sensitive-assignment"] = counts.get("sensitive-assignment", 0) + 1
         return f"{match.group('prefix')}[REDACTED]"

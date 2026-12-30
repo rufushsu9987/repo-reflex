@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import random
+import string
 import subprocess
 import tempfile
 import unittest
@@ -98,6 +100,126 @@ https://alice:secret@example.invalid/path
         redacted, findings = redact_text(source)
         self.assertEqual(redacted, source)
         self.assertEqual(findings, [])
+
+    def test_redaction_preserves_only_path_like_pwd_values(self) -> None:
+        preserved = [
+            "PWD=/home/alice/project",
+            "pwd=/home/alice/project",
+            "export PWD=/tmp/work",
+            'PWD="/home/alice/project"',
+            "pwd='/tmp/work'",
+            "+PWD=/home/alice/project",
+            "-pwd=/home/alice/project",
+            r"PWD=C:\Users\alice\project",
+            "pwd=C:/Users/alice/project",
+            r"PWD=\\server\share\project",
+            "PWD=./relative",
+            "pwd=../relative",
+            "pwd=~/project",
+            "OLDPWD=/home/alice/old",
+        ]
+        for source in preserved:
+            with self.subTest(source=source):
+                redacted, findings = redact_text(source)
+                self.assertEqual(redacted, source)
+                self.assertEqual(findings, [])
+
+    def test_redaction_masks_non_path_pwd_values(self) -> None:
+        secrets = {
+            "PWD=hunter2secret": "hunter2secret",
+            "pwd: SuperSecret99": "SuperSecret99",
+            "export PWD=exportsecret99": "exportsecret99",
+            'PWD="hunter2secret"': "hunter2secret",
+            "+PWD=diffsecret99": "diffsecret99",
+            "-pwd=diffsecret99": "diffsecret99",
+            "OLDPWD=oldsecret99": "oldsecret99",
+            "pwd=relative/secret99": "relative/secret99",
+            "PWD=C:secretdrive99": "C:secretdrive99",
+        }
+        for source, secret in secrets.items():
+            with self.subTest(source=source):
+                redacted, findings = redact_text(source)
+                self.assertNotIn(secret, redacted)
+                self.assertIn("[REDACTED]", redacted)
+                self.assertIn("sensitive-assignment", summarize_findings(findings))
+
+    def test_redaction_handles_mixed_pwd_path_and_secret_lines(self) -> None:
+        source = "PWD=/home/alice/project\nPWD=hunter2secret\npwd: SuperSecret99\n"
+        redacted, findings = redact_text(source)
+        self.assertIn("PWD=/home/alice/project", redacted)
+        self.assertNotIn("hunter2secret", redacted)
+        self.assertNotIn("SuperSecret99", redacted)
+        self.assertEqual(summarize_findings(findings), {"sensitive-assignment": 2})
+
+    def test_redaction_detects_bare_aws_secret_access_keys(self) -> None:
+        documented_example = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+        plus_token = "Ab3+DefGhiJklMnoPqrStuVwXyZ01234567/9AbC"
+        access_key_secret = "K7mN2pQ9rS4tU8vW6xY3zA5bC1dE0fG2hI4jL6mN"
+        for token in (documented_example, plus_token, access_key_secret):
+            self.assertEqual(len(token), 40)
+        cases = {
+            "standalone-documented": (documented_example, documented_example),
+            "standalone-plus-token": (f"token={plus_token}", plus_token),
+            "near-akia-same-line": (
+                f"aws_access_key_id=AKIAIOSFODNN7EXAMPLE aws_secret_access_key={access_key_secret}",
+                access_key_secret,
+            ),
+            "near-asia-next-line": (
+                f"ASIAIOSFODNN7EXAMPLE\nsecret={access_key_secret}\n",
+                access_key_secret,
+            ),
+            "before-access-key": (
+                f"{access_key_secret} AKIAIOSFODNN7EXAMPLE",
+                access_key_secret,
+            ),
+        }
+        for label, (source, secret) in cases.items():
+            with self.subTest(label=label):
+                redacted, findings = redact_text(source)
+                self.assertNotIn(secret, redacted)
+                self.assertIn("aws-secret-key", summarize_findings(findings))
+
+    def test_redaction_detects_random_alphanumeric_bare_aws_secrets(self) -> None:
+        alphabets = (
+            string.ascii_letters + string.digits,
+            string.ascii_letters + string.digits + "+/",
+        )
+        for alphabet in alphabets:
+            rng = random.Random(20261230)
+            for _ in range(1000):
+                token = "".join(rng.choice(alphabet) for _ in range(40))
+                with self.subTest(token=token):
+                    redacted, findings = redact_text(token)
+                    self.assertNotIn(token, redacted)
+                    self.assertIn("aws-secret-key", summarize_findings(findings))
+
+    def test_redaction_preserves_aws_secret_false_positives(self) -> None:
+        lowercase_sha = "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
+        uppercase_sha = "D670460B4B4AECE5915CAF5C68D12F560A9FE3E4"
+        mixed_hex = "aB" * 20
+        ordinary_word = "abcdefghijklmnopqrstuvwxyzabcdefghijklmn"
+        mixed_alnum_no_symbol = "Abcdefghij1234567890Abcdefghij1234567890"
+        readable_path = "components/authentication/LoginPage2View"
+        readable_camel_case = "PaymentGatewayClientFactoryProviderImpl2"
+        lower_heavy_camel_case = "UserProfileControllerImplV2Configuration"
+        low_entropy = "a" * 20 + "B" * 10 + "1" * 9 + "/"
+        for token in (
+            lowercase_sha,
+            uppercase_sha,
+            mixed_hex,
+            ordinary_word,
+            mixed_alnum_no_symbol,
+            readable_path,
+            readable_camel_case,
+            lower_heavy_camel_case,
+            low_entropy,
+        ):
+            with self.subTest(token=token):
+                redacted, findings = redact_text(token)
+                self.assertEqual(redacted, token)
+                self.assertEqual(findings, [])
+        redacted, _ = redact_text(f"AKIAIOSFODNN7EXAMPLE {lowercase_sha}")
+        self.assertIn(lowercase_sha, redacted)
 
     def test_run_git_preserves_leading_porcelain_status_space(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
